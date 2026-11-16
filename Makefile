@@ -1,6 +1,6 @@
 include make/common.mk
 
-.PHONY: host boot-probe arwing-probe option-probe controller-probe frame-raster title-tools ps3 ps3-self ps3-fake-self ps3-boot-self ps3-arwing-self ps3-arwing-nodepth-self ps3-arwing-static-self clean
+.PHONY: runtime-probe host boot-probe arwing-probe option-probe controller-probe frame-raster title-tools ps3 ps3-self ps3-fake-self ps3-boot-self ps3-arwing-self ps3-arwing-nodepth-self ps3-arwing-static-self clean
 
 title-tools:
 	@test -f game/tools/Torch/CMakeLists.txt || { \
@@ -17,6 +17,9 @@ boot-probe:
 
 arwing-probe:
 	$(MAKE) -f make/host.mk arwing-probe
+
+runtime-probe:
+	$(MAKE) -f make/host.mk runtime-probe
 
 controller-probe:
 	$(MAKE) -f make/host.mk controller-probe
@@ -67,3 +70,7 @@ ps3-arwing-static-self:
 
 clean:
 	rm -rf $(BUILD_ROOT)
+
+.PHONY: ps3-game-objects
+ps3-game-objects:
+	$(MAKE) -f make/game.mk game-objects

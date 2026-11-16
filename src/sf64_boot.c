@@ -309,8 +309,9 @@ static void opening_append_engine_lights(uint8_t *rdram, unsigned *count,
         texture[pixel * 4U + 3U] = (uint8_t)((ia8 & 0x0fU) * 17U);
     }
     command(rdram, count, 0xb6000000U, 0x00023000U);
+    command(rdram, count, 0xb7000000U, 0x00000001U);
     command(rdram, count, 0xe3000c02U, 0x00002000U);
-    command(rdram, count, 0xb900031dU, 0x00504240U);
+    command(rdram, count, 0xb900031dU, 0x00504250U);
     command(rdram, count, 0xbc001c06U, 0x80000000U | 0x14000U);
     command(rdram, count, 0xe7000000U, 0U);
     command(rdram, count, 0xfd180000U | 31U, 0x07000000U);
@@ -477,6 +478,7 @@ int sf64_opening_build_task(N64ps3GfxTask *task, uint8_t *rdram, uint32_t size,
         command(rdram, &count, 0x03860010U, 0x80008480U);
         command(rdram, &count, 0x03880010U, 0x80008490U);
         command(rdram, &count, 0xd7000001U, 0xffffffffU);
+        command(rdram, &count, 0xb900031dU, 0x00000030U);
         command(rdram, &count, 0xb7000000U, 0x00020001U);
         command(rdram, &count, 0x06000000U, 0x0e000000U);
         opening_append_engine_lights(rdram, &count, title, modelview,

@@ -916,6 +916,7 @@ static int sf64_arwing_build_title_task_internal(
     list_append(&builder, SF64_ARWING_G_MOVEMEM_AMBIENT,
                 SF64_ARWING_LIGHT_ADDRESS + SF64_ARWING_LIGHT_DIRECTIONAL_BYTES);
     list_append(&builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
+    list_append(&builder, 0xb900031dU, 0x00000030U);
     list_append(&builder, SF64_ARWING_G_SETGEOMETRYMODE,
                 SF64_ARWING_G_LIGHTING_ZBUFFER);
 
@@ -1082,6 +1083,11 @@ static int append_title_teams_view(N64ps3GfxTask *task,
                 SF64_ARWING_G_MOVEMEM_AMBIENT,
                 SF64_TITLE_TEAM_LIGHT_ADDRESS +
                     SF64_ARWING_LIGHT_DIRECTIONAL_BYTES);
+    command_count++;
+    list_append(&(Sf64ArwingBuilder){
+                    .rdram = rdram,
+                    .root_command_count = command_count,
+                }, 0xb900031dU, 0x00000030U);
     command_count++;
     list_append(&(Sf64ArwingBuilder){
                     .rdram = rdram,
@@ -1321,9 +1327,10 @@ int sf64_team_running_build(N64ps3GfxTask *task, u8 *rdram, u32 rdram_size,
     list_append(&builder, SF64_ARWING_G_MOVEMEM_LIGHT, 0x80008200U);
     list_append(&builder, SF64_ARWING_G_MOVEMEM_AMBIENT, 0x80008210U);
     list_append(&builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
+    list_append(&builder, 0xb900031dU, 0x00000030U);
     list_append(&builder, SF64_ARWING_G_SETGEOMETRYMODE, SF64_ARWING_G_LIGHTING_ZBUFFER);
     /* Black fog for the passage and team; matches RCP_SetupDL_29(..., 995, 1000). */
-    list_append(&builder, 0xb900031dU, 0xc0000000U);
+    list_append(&builder, 0xb900031dU, 0xc0000030U);
     list_append(&builder, 0xf8000000U, 0x000000ffU);
     list_append(&builder, 0xbc000008U, 0x64009d00U);
     z = 3079.2002f * (at[2] < eye[2] ? 1.0f : 3.0f) - passage_offset;
@@ -1427,6 +1434,7 @@ static const u32 s_arwing_face_dls[4] = {
 #define SF64_TAKEOFF_GLOW_CLEAR_BITS 0x00023000U
 #define SF64_TAKEOFF_TEXTURE_FILTER_BILERP 0x00002000U
 #define SF64_TAKEOFF_RENDER_MODE_XLU 0x00504240U
+#define SF64_TAKEOFF_RENDER_MODE_XLU_Z (SF64_TAKEOFF_RENDER_MODE_XLU | 0x10U)
 
 static void takeoff_write_light(uint8_t *rdram, uint32_t offset,
                                 const Sf64TakeoffState *state, int directional)
@@ -1581,7 +1589,12 @@ static void takeoff_append_flash(Sf64ArwingBuilder *builder,
 
     texture[0] = 0xffU;
     texture[1] = 0xffU;
-    takeoff_ortho_matrix(ortho);
+    /* The screen flash covers the viewport independently of UI aspect fit. */
+    matrix_identity(ortho);
+    ortho[0][0] = 2.0f / SF64_TAKEOFF_SCREEN_WIDTH;
+    ortho[1][1] = -2.0f / SF64_TAKEOFF_SCREEN_HEIGHT;
+    ortho[3][0] = -1.0f;
+    ortho[3][1] = 1.0f;
     matrix_identity(identity);
     matrix_write_n64(rdram + SF64_TAKEOFF_ORTHO_OFFSET, ortho);
     matrix_write_n64(rdram + SF64_TAKEOFF_IDENTITY_OFFSET, identity);
@@ -1654,11 +1667,12 @@ static void takeoff_setup_engine_glow(Sf64ArwingBuilder *builder,
 
     list_append(builder, SF64_TAKEOFF_G_CLEARGEOMETRYMODE,
                 SF64_TAKEOFF_GLOW_CLEAR_BITS);
+    list_append(builder, SF64_ARWING_G_SETGEOMETRYMODE, 1U);
     list_append(builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
     list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_H,
                 SF64_TAKEOFF_TEXTURE_FILTER_BILERP);
     list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_L,
-                SF64_TAKEOFF_RENDER_MODE_XLU);
+                SF64_TAKEOFF_RENDER_MODE_XLU_Z);
     list_append(builder, SF64_TAKEOFF_G_MOVEWORD_SEGMENT7,
                 0x80000000U | texture_offset);
     list_append(builder, SF64_TAKEOFF_G_PIPESYNC, 0U);
@@ -1781,11 +1795,12 @@ static void takeoff_setup_shadow(Sf64ArwingBuilder *builder,
     }
 
     list_append(builder, SF64_TAKEOFF_G_CLEARGEOMETRYMODE, 0x00020000U);
+    list_append(builder, SF64_ARWING_G_SETGEOMETRYMODE, 1U);
     list_append(builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
     list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_H,
                 SF64_TAKEOFF_TEXTURE_FILTER_BILERP);
     list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_L,
-                SF64_TAKEOFF_RENDER_MODE_XLU);
+                SF64_TAKEOFF_RENDER_MODE_XLU_Z);
     list_append(builder, SF64_TAKEOFF_G_MOVEWORD_SEGMENT7,
                 0x80000000U | SF64_TAKEOFF_SHADOW_TEXTURE_OFFSET);
     list_append(builder, SF64_TAKEOFF_G_PIPESYNC, 0U);
@@ -1886,7 +1901,7 @@ static void takeoff_emit_cockpit(Sf64ArwingBuilder *builder,
     list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_L,
                 SF64_TAKEOFF_RENDER_MODE_XLU);
     list_append(builder, SF64_ARWING_G_DL, SF64_ARWING_COCKPIT_GLASS_DL);
-    list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_L, 0x00000000U);
+    list_append(builder, SF64_TAKEOFF_G_SETOTHERMODE_L, 0x00000030U);
     builder->display_list_count++;
 }
 
@@ -2016,6 +2031,7 @@ int sf64_takeoff_build_task(N64ps3GfxTask *task,
                 SF64_TAKEOFF_VIEW_ADDRESS);
     list_append(&builder, SF64_ARWING_G_MOVEWORD_NUMLIGHT, 0x00000040U);
     list_append(&builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
+    list_append(&builder, 0xb900031dU, 0x00000030U);
     list_append(&builder, SF64_ARWING_G_SETGEOMETRYMODE,
                 SF64_ARWING_G_LIGHTING_ZBUFFER);
     list_append(&builder, SF64_ARWING_G_MOVEMEM_LIGHT,
@@ -2470,6 +2486,7 @@ int sf64_space_build_task(N64ps3GfxTask *task,
                 SF64_TAKEOFF_VIEW_ADDRESS);
     list_append(&builder, SF64_ARWING_G_MOVEWORD_NUMLIGHT, 0x00000040U);
     list_append(&builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
+    list_append(&builder, 0xb900031dU, 0x00000030U);
     list_append(&builder, SF64_ARWING_G_SETGEOMETRYMODE,
                 SF64_ARWING_G_LIGHTING_ZBUFFER);
     list_append(&builder, SF64_ARWING_G_MOVEMEM_LIGHT,
@@ -2501,6 +2518,7 @@ int sf64_space_build_task(N64ps3GfxTask *task,
         list_append(&builder, SF64_ARWING_G_MTX_MODELVIEW_LOAD,
                     SF64_TAKEOFF_OBJECT_MATRIX_ADDRESS);
         list_append(&builder, SF64_ARWING_G_DL, SF64_SPACE_CORNERIA_DL);
+        list_append(&builder, 0xb900031dU, 0x00000030U);
         list_append(&builder, SF64_ARWING_G_SETGEOMETRYMODE,
                     SF64_ARWING_G_LIGHTING_ZBUFFER);
     }
@@ -2743,11 +2761,12 @@ static int team_running_append_shadows(N64ps3GfxTask *task,
                    up[1], up[2]);
 
     list_append(&builder, SF64_TAKEOFF_G_CLEARGEOMETRYMODE, 0x00020000U);
+    list_append(&builder, SF64_ARWING_G_SETGEOMETRYMODE, 1U);
     list_append(&builder, SF64_ARWING_G_TEXTURE, 0xffffffffU);
     list_append(&builder, SF64_TAKEOFF_G_SETOTHERMODE_H,
                 SF64_TAKEOFF_TEXTURE_FILTER_BILERP);
     list_append(&builder, SF64_TAKEOFF_G_SETOTHERMODE_L,
-                SF64_TAKEOFF_RENDER_MODE_XLU);
+                SF64_TAKEOFF_RENDER_MODE_XLU_Z);
     list_append(&builder, SF64_TAKEOFF_G_MOVEWORD_SEGMENT7,
                 0x80000000U | SF64_TEAM_SHADOW_TEXTURE_OFFSET);
     list_append(&builder, SF64_TAKEOFF_G_PIPESYNC, 0U);

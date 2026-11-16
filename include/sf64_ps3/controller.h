@@ -13,6 +13,7 @@ typedef struct Sf64ControllerSample {
 typedef struct Sf64ControllerState {
     uint16_t held;
     uint16_t pressed;
+    uint16_t released;
     int8_t stick_x;
     int8_t stick_y;
 } Sf64ControllerState;

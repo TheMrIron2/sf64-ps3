@@ -42,10 +42,12 @@ void sf64_controller_update(Sf64ControllerState *state,
 
     if (!sample) {
         memset(state, 0, sizeof(*state));
+        state->released = previous;
         return;
     }
     state->held = sf64_controller_buttons(sample);
     state->pressed = state->held & (uint16_t)~previous;
+    state->released = previous & (uint16_t)~state->held;
     state->stick_x = sf64_controller_axis(sample->left_x, 0);
     state->stick_y = sf64_controller_axis(sample->left_y, 1);
 }

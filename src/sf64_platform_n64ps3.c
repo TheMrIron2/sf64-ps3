@@ -504,7 +504,6 @@ Sf64ApiState sf64_platform_submit_f3dex1_gfx_task(void)
     static uint8_t opening_stars[SF64_TITLE_STARFIELD_DISPLAY_LIST_CAPACITY];
     static unsigned opening_stars_size;
     static unsigned opening_star_count;
-    static uint64_t next_opening_tick;
     static int opening_initialized;
     static int takeoff_initialized;
     static int space_initialized;
@@ -531,20 +530,15 @@ Sf64ApiState sf64_platform_submit_f3dex1_gfx_task(void)
     if (boot.state == 1) {
         if (!opening_initialized) {
             sf64_opening_init(&opening);
-            next_opening_tick = now;
             opening_initialized = 1;
         }
-        while (now >= next_opening_tick && !opening.finished) {
+        if (!opening.finished) {
             sf64_opening_update(&opening);
             if ((opening.phase == 0 || opening.phase == 2) && sf64_title_starfield_build_opening(opening_stars, sizeof(opening_stars),
                                                     &opening_stars_size,
                                                     &opening_star_count,
                                                     opening.eye, opening.at, opening.star_speed) != 0) {
                 return SF64_API_FAILED;
-            }
-            next_opening_tick += 33333U;
-            if (now >= next_opening_tick && now - next_opening_tick > 133332U) {
-                next_opening_tick = now + 33333U;
             }
         }
         if (opening.finished) {

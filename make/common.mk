@@ -17,6 +17,7 @@ SF64_ASSET_STAMP := $(SF64_ASSET_DIR)/headers.stamp
 
 SF64_COMMON_C_FILES := \
 	src/main.c \
+	src/sf64_frame_clock.c \
 	src/sf64_display.c \
 	src/sf64_controller.c \
 	src/sf64_boot.c \

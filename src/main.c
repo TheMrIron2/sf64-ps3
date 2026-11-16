@@ -1,10 +1,13 @@
 #include "sf64_ps3/platform.h"
+#include "sf64_ps3/frame_clock.h"
 #include "sf64_ps3/port_config.h"
 
 #include <stdio.h>
 
 #if defined(SF64_PS3_TARGET)
 #include <sys/process.h>
+#include <lv2/systime.h>
+#include <unistd.h>
 #include <sysutil/sysutil.h>
 
 SYS_PROCESS_PARAM(1001, 0x100000);
@@ -48,6 +51,9 @@ int main(void)
 {
     int issues = 0;
     int frame;
+#if defined(SF64_PS3_TARGET)
+    Sf64FrameClock clock = { 0 };
+#endif
 
     sf64_platform_print_banner();
 
@@ -67,6 +73,11 @@ int main(void)
     frame = 0;
     while (s_running) {
         sysUtilCheckCallback();
+        if (!s_running) break;
+        if (!sf64_frame_clock_tick(&clock, (uint64_t)sysGetSystemTime())) {
+            usleep(1000);
+            continue;
+        }
 #else
     for (frame = 0; frame < SF64_PS3_SMOKE_FRAME_COUNT; frame++) {
 #endif
@@ -79,8 +90,12 @@ int main(void)
 #endif
         }
         (void)sf64_platform_poll_controller();
-        issues += sf64_note_status("original Arwing title task",
-                                   sf64_platform_submit_f3dex1_gfx_task(), 1);
+        {
+            Sf64ApiState state = sf64_platform_submit_f3dex1_gfx_task();
+            if (state != SF64_API_WORKED) {
+                issues += sf64_note_status("original Arwing title task", state, 1);
+            }
+        }
         if (issues != 0) {
             s_running = 0;
         }

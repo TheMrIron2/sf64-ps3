@@ -15,6 +15,7 @@ extern TitleArwingInfo sTitleArwing[4];
 extern f32 D_menu_801B905C;
 extern f32 D_menu_801B9060;
 extern f32 D_menu_801B9064;
+extern s32 D_menu_801B82BC;
 
 SaveFile gSaveFile;
 OSContPad gControllerPress[4];
@@ -140,6 +141,10 @@ int sf64_original_title_logic_update(void)
 
     if (gControllerLock != 0) {
         gControllerLock--;
+    }
+    /* Keep this harness on the title until ranking/attract mode is connected. */
+    if (sCutsceneState == TITLE_SCREEN && D_menu_801B82BC <= 1) {
+        D_menu_801B82BC = 900;
     }
     OvlMenu_CallFunction(OVLCALL_TITLE_UPDATE, NULL);
     return 0;

@@ -158,3 +158,19 @@ $(HOST_BUILD_DIR)/%.o: src/%.c
 $(HOST_BUILD_DIR)/n64ps3/%.o: $(N64PS3_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(HOST_CC) $(HOST_CPPFLAGS) $(HOST_CFLAGS) -c -o $@ $<
+
+.PHONY: runtime-probe
+runtime-probe: $(HOST_BUILD_DIR)/sf64_frame_clock_probe $(HOST_BUILD_DIR)/sf64_decoder_state_probe $(HOST_BUILD_DIR)/sf64_address_space_probe
+	$(HOST_BUILD_DIR)/sf64_frame_clock_probe
+	$(HOST_BUILD_DIR)/sf64_decoder_state_probe
+	$(HOST_BUILD_DIR)/sf64_address_space_probe
+
+$(HOST_BUILD_DIR)/sf64_frame_clock_probe: tools/frame_clock_probe.c src/sf64_frame_clock.c include/sf64_ps3/frame_clock.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(HOST_CPPFLAGS) $(HOST_CFLAGS) -o $@ tools/frame_clock_probe.c src/sf64_frame_clock.c
+
+$(HOST_BUILD_DIR)/sf64_decoder_state_probe: tools/decoder_state_probe.c src/sf64_address_space.c $(HOST_BUILD_DIR)/n64ps3/src/gfx/gfx_f3dex1.o
+	$(HOST_CC) $(HOST_CPPFLAGS) $(HOST_CFLAGS) -o $@ $^ $(N64PS3_LDLIBS)
+
+$(HOST_BUILD_DIR)/sf64_address_space_probe: tools/address_space_probe.c src/sf64_address_space.c include/sf64_ps3/address_space.h
+	$(HOST_CC) $(HOST_CPPFLAGS) $(HOST_CFLAGS) -o $@ tools/address_space_probe.c src/sf64_address_space.c
