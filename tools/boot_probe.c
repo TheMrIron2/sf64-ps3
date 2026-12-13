@@ -79,6 +79,25 @@ static int count_all(void *context, const N64ps3GfxF3dex1Vertex *a,
     return 0;
 }
 
+typedef struct EffectDepthProbe {
+    const uint8_t *texture;
+    unsigned triangles;
+} EffectDepthProbe;
+
+static int check_effect_depth(void *context, const N64ps3GfxF3dex1Vertex *a,
+                              const N64ps3GfxF3dex1Vertex *b,
+                              const N64ps3GfxF3dex1Vertex *c)
+{
+    EffectDepthProbe *probe = context;
+    (void)b;
+    (void)c;
+    if (a->texture_data == probe->texture) {
+        assert(a->blend_enabled && a->depth_compare && !a->depth_write);
+        probe->triangles++;
+    }
+    return 0;
+}
+
 typedef struct GreatFoxProbe {
     unsigned triangles;
     unsigned visible_vertices;
@@ -206,6 +225,11 @@ int main(void)
     assert(stats.triangle_count >= star_count * 2U + 316U && stats.unsupported_command_count == 0);
     assert(n64ps3_gfx_decode_f3dex1(&task, check_great_fox, &great_fox, &stats) == N64PS3_GFX_F3DEX1_OK);
     assert(great_fox.triangles == 316 && great_fox.visible_vertices > 0);
+    {
+        EffectDepthProbe probe = { s_opening_memory + 0x14000U, 0 };
+        assert(n64ps3_gfx_decode_f3dex1(&task, check_effect_depth, &probe, &stats) == N64PS3_GFX_F3DEX1_OK);
+        assert(probe.triangles > 0);
+    }
     printf("Great Fox scene: %u triangles, %u textures, %u skipped commands\n",
            count, stats.texture_load_count, stats.unsupported_command_count);
     printf("Great Fox: %u model triangles, %u vertices inside the view\n",
@@ -229,6 +253,11 @@ int main(void)
         printf("team running: status=%d triangles=%u textures=%u skipped=%u\n",
                status, stats.triangle_count, stats.texture_load_count, stats.unsupported_command_count);
         assert(status == N64PS3_GFX_F3DEX1_OK && stats.triangle_count > 0);
+    }
+    {
+        EffectDepthProbe probe = { s_team_memory + 0x87600U, 0 };
+        assert(n64ps3_gfx_decode_f3dex1(&task, check_effect_depth, &probe, &stats) == N64PS3_GFX_F3DEX1_OK);
+        assert(probe.triangles == 4);
     }
     for (; frame < 4000 && opening.phase == 1; frame++) sf64_opening_update(&opening);
     assert(opening.phase == 2 && !opening.finished);

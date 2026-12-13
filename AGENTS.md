@@ -9,3 +9,5 @@ This repository is an experimental Star Fox 64 to PlayStation 3 port.
 Write in native RSX GCM for graphics where possible; porting GL code initially via RSXGL is acceptable if it expedites the overall progress.
 
 If there is a limitation of the tooling and toolchain that makes porting difficult, mention it explicitly - it will be flagged as an opportunity to improve the SDK and toolchain upstream.
+
+Remove builds and tests once they are proven or obsolete.

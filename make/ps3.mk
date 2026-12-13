@@ -41,6 +41,7 @@ PS3_CPPFLAGS := \
 	$(N64PS3_PS3_CPPFLAGS) \
 	-I$(PSL1GHT)/ppu/include \
 	-I$(PSL1GHT)/ppu/include/simdmath \
+	-I$(PS3DEV)/ppu/include \
 	-I$(PS3_N64PS3_BACKEND_BUILD_DIR) \
 	-I$(PS3_SHADER_CACHE_DIR) \
 	-DSF64_PS3_TARGET=1
@@ -104,7 +105,7 @@ PS3_LDFLAGS ?= -mcpu=cell $(PSL1GHT_PPU_MACHDEP) -L$(PSL1GHT)/ppu/lib -L$(PS3DEV
 ifeq ($(SF64_PS3_ARWING),1)
 PS3_LDFLAGS += -Wl,--gc-sections
 endif
-N64PS3_PS3_LDLIBS ?= -lgcm_sys -lrsx -lio -lsysutil -lm -lrt -llv2
+N64PS3_PS3_LDLIBS ?= -lgcm_sys -lrsx -lio -lsysutil -laudio -lpthread -lm -lrt -llv2
 PS3_LDLIBS ?=
 
 include make/sf64_assets.mk

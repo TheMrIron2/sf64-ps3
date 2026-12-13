@@ -174,3 +174,80 @@ $(HOST_BUILD_DIR)/sf64_decoder_state_probe: tools/decoder_state_probe.c src/sf64
 
 $(HOST_BUILD_DIR)/sf64_address_space_probe: tools/address_space_probe.c src/sf64_address_space.c include/sf64_ps3/address_space.h
 	$(HOST_CC) $(HOST_CPPFLAGS) $(HOST_CFLAGS) -o $@ tools/address_space_probe.c src/sf64_address_space.c
+
+HOST_RELOC_DIR := $(HOST_BUILD_DIR)/game-reloc
+HOST_RELOC_SOURCES := fox_edisplay fox_hud fox_shapes fox_wheels
+HOST_RELOC_OBJECTS := $(addprefix $(HOST_RELOC_DIR)/,$(addsuffix .o,$(HOST_RELOC_SOURCES)))
+HOST_RELOC_CPPFLAGS := -I$(HOST_RELOC_DIR)/include -Iinclude -I$(SF64_ASSET_HEADERS) \
+    -I$(SF64_SOURCE_DIR)/include -I$(SF64_SOURCE_DIR) -I$(SF64_SOURCE_DIR)/src \
+    -D_LANGUAGE_C -D_MIPS_SZLONG=32 -DAVOID_UB -DF3DEX_GBI -DSF64_PS3_TARGET=1 \
+    -include sf64_ps3/game_types.h -include sf64_ps3/game_macros.h -include $(SF64_SOURCE_DIR)/src/psp/command_source.h
+
+$(HOST_RELOC_DIR)/include/PR/gbi.h: $(SF64_SOURCE_DIR)/include/PR/gbi.h tools/prepare_game_headers.py
+	$(PYTHON) -B tools/prepare_game_headers.py --source $(SF64_SOURCE_DIR) --output $(HOST_RELOC_DIR)/include
+
+$(HOST_RELOC_DIR)/%.c: $(SF64_SOURCE_DIR)/src/engine/%.c tools/prepare_static_gfx.py
+	$(PYTHON) -B tools/prepare_static_gfx.py --source $< --output $@
+
+$(HOST_RELOC_DIR)/%.o: $(HOST_RELOC_DIR)/%.c include/sf64_ps3/game_macros.h $(HOST_RELOC_DIR)/include/PR/gbi.h $(SF64_ASSET_STAMP)
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -std=gnu99 -w -Wno-error=incompatible-pointer-types -O1 -ffunction-sections -fdata-sections -c $< -o $@
+
+$(HOST_RELOC_DIR)/reloc_probe: tools/game_gfx_reloc_probe.c src/sf64_address_space.c src/sf64_gfx_address.c src/sf64_gfx_reloc.c src/sf64_game_gfx_reloc.c $(HOST_RELOC_OBJECTS) $(HOST_BUILD_DIR)/n64ps3/src/gfx/gfx_f3dex1.o
+	$(HOST_CC) $(HOST_CPPFLAGS) -std=c99 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $^ -lm
+
+.PHONY: game-reloc-probe
+game-reloc-probe: $(HOST_RELOC_DIR)/reloc_probe $(HOST_RELOC_DIR)/gbi_dynamic_probe
+	$(HOST_RELOC_DIR)/reloc_probe
+	$(HOST_RELOC_DIR)/gbi_dynamic_probe
+
+$(HOST_RELOC_DIR)/gbi_dynamic_probe: tools/game_gbi_dynamic_probe.c src/sf64_address_space.c src/sf64_gfx_address.c include/sf64_ps3/game_macros.h $(HOST_RELOC_DIR)/include/PR/gbi.h
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -std=gnu99 -ffreestanding -Wall -Wextra -Werror -o $@ tools/game_gbi_dynamic_probe.c src/sf64_address_space.c src/sf64_gfx_address.c
+
+.PHONY: game-io-probe
+game-io-probe: $(HOST_BUILD_DIR)/sf64_game_io_probe $(SF64_ASSET_ROM)
+	$< $(SF64_ASSET_ROM)
+
+$(HOST_BUILD_DIR)/sf64_game_io_probe: tools/game_io_probe.c src/sf64_game_io.c include/sf64_ps3/game_io.h include/sf64_ps3/game_types.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -Iinclude -I$(SF64_SOURCE_DIR)/include -D_LANGUAGE_C -D_MIPS_SZLONG=32 -include sf64_ps3/game_types.h -std=gnu99 -ffreestanding -Wall -Wextra -Werror -pthread -o $@ tools/game_io_probe.c src/sf64_game_io.c
+
+$(HOST_BUILD_DIR)/sf64_dma_expected.bin: $(SF64_ASSET_ROM) tools/generate_dma_expectations.py tools/extract_title_bank.py
+	$(PYTHON) -B tools/generate_dma_expectations.py $< $@
+
+$(HOST_BUILD_DIR)/sf64_game_dma_probe: tools/game_dma_probe.c src/sf64_game_dma.c src/sf64_game_io.c include/sf64_ps3/game_dma.h include/sf64_ps3/game_io.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -Iinclude -I$(SF64_SOURCE_DIR)/include -D_LANGUAGE_C -D_MIPS_SZLONG=32 -include sf64_ps3/game_types.h -std=gnu99 -ffreestanding -Wall -Wextra -Werror -pthread -o $@ tools/game_dma_probe.c src/sf64_game_dma.c src/sf64_game_io.c
+
+.PHONY: game-dma-probe
+game-dma-probe: $(HOST_BUILD_DIR)/sf64_game_dma_probe $(HOST_BUILD_DIR)/sf64_dma_expected.bin
+	$(HOST_BUILD_DIR)/sf64_game_dma_probe $(SF64_ASSET_ROM) $(HOST_BUILD_DIR)/sf64_dma_expected.bin
+
+HOST_ENGINE_DIR := $(HOST_BUILD_DIR)/original-engine
+HOST_ENGINE_INPUTS := $(HOST_ENGINE_DIR)/fox_game.o $(HOST_ENGINE_DIR)/fox_context.o \
+    $(HOST_ENGINE_DIR)/fox_load.o $(HOST_ENGINE_DIR)/sys_math.o $(HOST_ENGINE_DIR)/sys_memory.o
+
+$(HOST_ENGINE_DIR)/fox_load.c: $(SF64_SOURCE_DIR)/src/engine/fox_load.c tools/prepare_game_loader.py tools/extract_title_starfield_source.py
+	$(PYTHON) -B tools/prepare_game_loader.py --source $< --output $@
+
+$(HOST_ENGINE_DIR)/fox_load.o: $(HOST_ENGINE_DIR)/fox_load.c $(HOST_RELOC_DIR)/include/PR/gbi.h $(SF64_ASSET_STAMP)
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -I$(SF64_SOURCE_DIR)/src/engine -std=gnu99 -w -O1 -ffunction-sections -fdata-sections -c $< -o $@
+
+$(HOST_ENGINE_DIR)/fox_%.o: $(SF64_SOURCE_DIR)/src/engine/fox_%.c $(HOST_RELOC_DIR)/include/PR/gbi.h $(SF64_ASSET_STAMP)
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -std=gnu99 -w -Wno-error=incompatible-pointer-types -O1 -ffunction-sections -fdata-sections -c $< -o $@
+
+$(HOST_ENGINE_DIR)/sys_%.o: $(SF64_SOURCE_DIR)/src/sys/sys_%.c $(HOST_RELOC_DIR)/include/PR/gbi.h $(SF64_ASSET_STAMP)
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -std=gnu99 -w -Wno-error=incompatible-pointer-types -O1 -ffunction-sections -fdata-sections -c $< -o $@
+
+$(HOST_ENGINE_DIR)/initialize_probe: tools/game_initialize_probe.c src/sf64_game_io.c src/sf64_game_dma.c src/sf64_game_loader.c src/sf64_game_clock.c $(HOST_ENGINE_INPUTS)
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -USF64_PS3_TARGET -D_POSIX_C_SOURCE=200809L -std=gnu99 -w -O1 -ffunction-sections -fdata-sections -pthread -Wl,--gc-sections -o $@ $^ -lm
+
+.PHONY: game-initialize-probe
+game-initialize-probe: $(HOST_ENGINE_DIR)/initialize_probe $(HOST_BUILD_DIR)/sf64_dma_expected.bin
+	$(HOST_ENGINE_DIR)/initialize_probe $(SF64_ASSET_ROM) $(HOST_BUILD_DIR)/sf64_dma_expected.bin
+
+$(HOST_ENGINE_DIR)/buffers.o: $(SF64_SOURCE_DIR)/src/buffers.c $(HOST_RELOC_DIR)/include/PR/gbi.h $(SF64_ASSET_STAMP)
+	$(HOST_CC) $(HOST_RELOC_CPPFLAGS) -std=gnu99 -w -Wno-error=incompatible-pointer-types -O1 -ffunction-sections -fdata-sections -c $< -o $@
+
+$(HOST_ENGINE_DIR)/initialize_probe: $(HOST_ENGINE_DIR)/sys_main.o $(HOST_ENGINE_DIR)/sys_matrix.o $(HOST_ENGINE_DIR)/fox_rcp.o $(HOST_ENGINE_DIR)/buffers.o $(HOST_RELOC_OBJECTS) src/sf64_game_frame.c src/sf64_address_space.c src/sf64_gfx_address.c src/sf64_gfx_reloc.c src/sf64_game_gfx_reloc.c

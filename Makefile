@@ -1,6 +1,6 @@
 include make/common.mk
 
-.PHONY: runtime-probe host boot-probe arwing-probe option-probe controller-probe frame-raster title-tools ps3 ps3-self ps3-fake-self ps3-boot-self ps3-arwing-self ps3-arwing-nodepth-self ps3-arwing-static-self clean
+.PHONY: runtime-probe host boot-probe arwing-probe option-probe controller-probe frame-raster title-tools ps3 ps3-self ps3-fake-self ps3-boot-self ps3-arwing-self ps3-arwing-nodepth-self ps3-arwing-static-self ps3-audio-tone-self clean
 
 title-tools:
 	@test -f game/tools/Torch/CMakeLists.txt || { \
@@ -68,9 +68,36 @@ ps3-arwing-static-self:
 		PS3_SHADER_CACHE_DIR=build/arwing/ps3/n64ps3/src/backends/ps3 \
 		PS3_EXTRA_CPPFLAGS="-DSF64_PS3_STATIC_ARWING_POSE=1 -DN64PS3_RSX_TEXTURE_DIAGNOSTICS=1"
 
+ps3-audio-tone-self:
+	$(MAKE) -f make/ps3.mk self \
+		BUILD_ROOT=build/audio-tone \
+		SF64_PS3_TARGET=sf64_ps3_audio_tone \
+		SF64_PS3_ARWING_ROM=baserom.us.rev1.z64 \
+		PS3_EXTRA_CPPFLAGS=-DSF64_PS3_AUDIO_TONE=1
+
 clean:
 	rm -rf $(BUILD_ROOT)
 
 .PHONY: ps3-game-objects
 ps3-game-objects:
 	$(MAKE) -f make/game.mk game-objects
+
+.PHONY: game-reloc-probe
+game-reloc-probe:
+	$(MAKE) -f make/host.mk game-reloc-probe
+
+.PHONY: game-io-probe
+game-io-probe:
+	$(MAKE) -f make/host.mk game-io-probe
+
+.PHONY: game-dma-probe
+game-dma-probe:
+	$(MAKE) -f make/host.mk game-dma-probe
+
+.PHONY: game-initialize-probe
+game-initialize-probe:
+	$(MAKE) -f make/host.mk game-initialize-probe
+
+.PHONY: ps3-game-init-self
+ps3-game-init-self:
+	$(MAKE) -f make/game.mk game-init-self

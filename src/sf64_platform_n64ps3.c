@@ -19,6 +19,11 @@
 #if defined(SF64_PS3_BOOT_PROBE)
 #include <lv2/systime.h>
 #endif
+#if defined(SF64_PS3_AUDIO_TONE)
+#include <math.h>
+#include <pthread.h>
+#include <unistd.h>
+#endif
 #endif
 
 static OSMesgQueue s_vi_queue;
@@ -316,6 +321,44 @@ static int sf64_platform_submit_title_frame(void)
 }
 #endif
 
+#if defined(SF64_PS3_TARGET) && defined(SF64_PS3_AUDIO_TONE)
+/* Short 440 Hz stereo test tone so PCM output can be heard before the audio
+ * engine is wired. Submits in coarse real-time chunks; validation only. */
+static void *sf64_audio_tone_thread(void *arg)
+{
+    enum { CHUNK = 512, RATE = 32000 };
+    static s16 buffer[CHUNK * 2];
+    static double phase;
+    int chunks = (RATE * 3) / CHUNK;
+    int c;
+    (void)arg;
+
+    for (c = 0; c < chunks; c++) {
+        int i;
+        for (i = 0; i < CHUNK; i++) {
+            s16 sample = (s16)(sin(phase) * 8000.0);
+            buffer[i * 2] = sample;
+            buffer[i * 2 + 1] = sample;
+            phase += 2.0 * 3.14159265358979 * 440.0 / (double)RATE;
+            if (phase > 2.0 * 3.14159265358979) {
+                phase -= 2.0 * 3.14159265358979;
+            }
+        }
+        n64ps3_audio_submit_s16(buffer, CHUNK);
+        usleep((1000000 * CHUNK) / RATE);
+    }
+    return NULL;
+}
+
+static void sf64_audio_start_tone(void)
+{
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, sf64_audio_tone_thread, NULL) == 0) {
+        pthread_detach(thread);
+    }
+}
+#endif
+
 void sf64_platform_print_banner(void)
 {
 #if defined(SF64_PS3_ARWING_PROBE)
@@ -339,7 +382,19 @@ Sf64ApiState sf64_platform_init(void)
     config.save_root = "saves";
     config.vi_refresh_hz = 60;
 
-    return n64ps3_runtime_init(&config) == 0 ? SF64_API_WORKED : SF64_API_FAILED;
+    if (n64ps3_runtime_init(&config) != 0) {
+        return SF64_API_FAILED;
+    }
+#if defined(SF64_PS3_TARGET)
+    {
+        static const N64ps3AudioSpec audio_spec = { 32000u, 2u };
+        n64ps3_audio_init(&audio_spec);
+#if defined(SF64_PS3_AUDIO_TONE)
+        sf64_audio_start_tone();
+#endif
+    }
+#endif
+    return SF64_API_WORKED;
 }
 
 Sf64ApiState sf64_platform_create_vi_queue(void)

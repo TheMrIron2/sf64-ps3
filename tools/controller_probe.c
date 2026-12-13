@@ -21,12 +21,12 @@ int main(void)
     assert(state.stick_x == 60 && state.stick_y == 60);
 
     sf64_controller_update(&state, &sample);
-    assert(state.held == 0x9000 && state.pressed == 0);
+    assert(state.held == 0x9000 && state.pressed == 0 && state.released == 0);
     sample.digital2 = 0x20;
     sample.left_x = 0;
     sample.left_y = 255;
     sf64_controller_update(&state, &sample);
-    assert(state.held == 0x5000 && state.pressed == 0x4000);
+    assert(state.held == 0x5000 && state.pressed == 0x4000 && state.released == 0x8000);
     assert(state.stick_x == -60 && state.stick_y == -60);
 
     sample.digital1 = 0xf0;
@@ -40,6 +40,9 @@ int main(void)
     sf64_controller_update(&state, NULL);
     assert(state.held == 0 && state.pressed == 0);
     assert(state.stick_x == 0 && state.stick_y == 0);
+    assert(state.released == 0x000f);
+    sf64_controller_update(&state, NULL);
+    assert(state.released == 0);
     sf64_controller_update(&state, &sample);
     assert(state.pressed == 0x000f);
     puts("controller mapping and input transitions passed");
